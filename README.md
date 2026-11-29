@@ -619,6 +619,11 @@ appears for Markdown question banks; multi-selections and other files are left a
 
 ## What's new
 
+### 1.2.3
+
+- **No more crushed content on Xiaomi phones.** MIUI's WebView reports the keyboard height as `env(safe-area-inset-bottom)`, so the bottom padding Obsidian reserves for a view's content ended up as tall as the whole keyboard: the list was squeezed into a thin strip at the top and the rest of the screen stayed blank. This view now caps that padding at 48px, which leaves healthy phones (a 20–34px navigation or home-indicator inset) untouched.
+- **The bottom action bar is pinned again.** The "step aside while typing" rule from 1.2.2 is gone — that inflated padding was the real cause, so the bar no longer has to move out of the way.
+
 ### 1.2.2
 
 - **The action bar steps aside for the phone keyboard.** Opening the search box (or the question count on the practice-settings page) no longer hides the list behind the bottom bar. The bar is only pinned while nothing is being typed, so the little space the soft keyboard leaves stays with the content.

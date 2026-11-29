@@ -574,6 +574,27 @@
 
 /* ====================================================== 刷题窗口 */
 
+/*
+ * 本视图的 `.view-content` 底部留白要封顶。
+ *
+ * Obsidian 给视图内容区留的是
+ * `padding-bottom: max(var(--safe-area-inset-bottom), 32px)`，而
+ * `--safe-area-inset-bottom` 直接取 `env(safe-area-inset-bottom)`。小米（MIUI）的
+ * WebView 在输入法弹起时把键盘高度塞进了这个"安全区"：实测小米手机上
+ * `--safe-area-inset-bottom` = 315.69px，与该机 `--keyboard-height` 完全相同，
+ * 而此时 `visualViewport.height` 仍等于 `innerHeight`（键盘是覆盖式的、视口没有
+ * 缩小）。于是 `.app-container` 正确地减了一次键盘高度（821 − 316 = 506），
+ * `.view-content` 又凭空让出 316px 底内边距——内容区只剩 130px，剩下 62% 的高度
+ * 是一条背景色空白带，看起来就像"整页被 banner 盖住了"。
+ *
+ * 真实的安全区不会超过 48px（iOS 手势条 34px，安卓手势条 20~24px），因此这里给
+ * 内边距加个上限：健康机型算出来与 Obsidian 原值一致（`max(安全区, 32px)`），
+ * 被污染的值会被压回 48px，底部留白重新由 `__footer` / `__nav` 自己承担。
+ */
+.workspace-leaf-content[data-type="easy-quiz-practice"] .view-content {
+	padding-bottom: min(max(var(--safe-area-inset-bottom), var(--size-4-8, 32px)), 48px);
+}
+
 .easy-quiz-practice {
 	display: flex;
 	flex-direction: column;
@@ -1039,24 +1060,6 @@
 	flex-wrap: wrap;
 	gap: var(--eqq-2);
 	margin-left: auto;
-}
-
-/*
- * 手机端软键盘弹起时，底部操作条不再吸底。
- *
- * `position: sticky` 的"粘住范围"只有父元素（`__body`）那么高：软键盘一弹起，
- * Obsidian 就用 `--keyboard-height` 把整个应用压矮（app.css 里
- * `body.is-mobile .app-container` 的 max-height 正是 `100vh` 减去键盘高度）。
- * 横屏、小屏，或者安卓上视口本身也被键盘压缩（两处叠加）时，留给窗口的常常
- * 只剩一两百 px：这时 `__footer` 比 `__body` 还高，sticky 无处可粘，只能贴着
- * `__body` 的上沿停住——整屏就剩这条不透明的操作条，清单被盖得一点不剩。
- *
- * 有输入框拿着焦点，就是软键盘（或外接键盘）正在输入的时候：此时让操作条回到普通
- * 文档流。清单短暂时它仍落在底部（不再垫在行上），清单很长时它随清单滚走，
- * 剩下的那点高度全部留给内容。桌面端没有压矮视口的软键盘，保持原来的吸底。
- */
-body.is-mobile .easy-quiz-practice:has(input:not([type="checkbox"]):focus) .easy-quiz-practice__footer {
-	position: static;
 }
 
 /* ---------------------------------------------------------- 刷题设置 */

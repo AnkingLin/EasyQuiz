@@ -281,38 +281,35 @@ test("样式：滚动容器上下都不留 padding（否则吸底/吸顶条悬�
 });
 
 /**
- * 手机端软键盘弹起时，吸底的操作条必须让位。
+ * `.view-content` 的底部留白必须封顶。
  *
- * `__footer` 是 `position: sticky; bottom: 0`，而 sticky 的粘住范围只有父元素
- * `__body` 那么高。软键盘一弹起，Obsidian 就把应用压矮到「视口高度 - 键盘高度」
- * （app.css 里 `body.is-mobile .app-container` 的 max-height），手机上留给窗口的
- * 常常只剩一两百 px：这时一条 ~94px 高的操作条比 `__body` 还高，sticky 无处可粘，
- * 只能贴住 `__body` 的上沿，整屏就剩这条不透明的操作条，清单被盖得一点不剩。
+ * Obsidian 用 `max(var(--safe-area-inset-bottom), 32px)` 给视图内容区留底部空间，
+ * 而 `--safe-area-inset-bottom` 直接取 `env(safe-area-inset-bottom)`。小米（MIUI）的
+ * WebView 在输入法弹起时把键盘高度塞进这个"安全区"：实测小米手机上它等于 315.69px，
+ * 与该机 `--keyboard-height` 完全相同，而此时 `visualViewport.height` 仍等于
+ * `innerHeight`（视口并没有缩小）。于是 `.app-container` 正确减了一次键盘高度之后，
+ * `.view-content` 又凭空让出 316px 底内边距——内容只剩一条缝，剩下大半屏是背景色，
+ * 看起来就像"整页被 banner 盖住了"。
  *
- * 所以有输入框（搜索、抽题数量）拿着焦点时要让它回到普通文档流。规则必须写在
- * 顶层而不是 640px 的窄屏块里：平板横竖屏软键盘弹起时同样会被压矮，那时窗口
- * 宽度可能还在断点之上。勾选框不算数——勾选文件不需要输入法。
- * 这是纯排版问题，jsdom 没有布局引擎量不出来，只能对声明做断言。
+ * 这里断言本视图给这条内边距加了上限：健康机型算出来仍是 `max(安全区, 32px)` 的原式，
+ * 被污染的值会被压回一个有界的 px 值。jsdom 没有布局引擎，只能对声明做断言。
  */
-test("样式：手机端软键盘弹起时底部操作条不再吸底", () => {
-	const matched = topLevelRules(styles).filter(
+test("样式：本视图 .view-content 的底内边距有上限（小米会把键盘高度塞进安全区）", () => {
+	const rules = topLevelRules(styles).filter(
 		(rule) =>
-			rule.selector.includes("body.is-mobile") &&
-			rule.selector.includes(":has(") &&
-			rule.selector.includes(":focus") &&
-			rule.selector.includes(".easy-quiz-practice__footer") &&
-			/position:\s*static/.test(rule.block)
+			rule.selector.includes('[data-type="easy-quiz-practice"]') &&
+			rule.selector.includes(".view-content")
 	);
 	assert(
-		matched.length >= 1,
-		"缺少「手机端输入时底部操作条回到文档流」的规则：软键盘弹起后 " +
-			"__footer 会比 __body 还高，把剩下的那点空间整片盖住"
+		rules.length >= 1,
+		"缺少本视图 .view-content 的底部留白规则：小米上这条留白等于键盘高度，会凭空吃掉大半屏"
 	);
-	const selector = matched.map((rule) => rule.selector).join(" ");
-	assert(
-		/not\(\[type="checkbox"\]\)/.test(selector),
-		`操作条让位只该由输入法触发：勾选文件时它不该挪位，实际选择器：${selector}`
-	);
+	const padding = /padding-bottom:\s*([^;]+);/.exec(rules[0]?.block ?? "")?.[1]?.trim() ?? "";
+	assert(padding !== "", `该规则应显式声明 padding-bottom，实际规则块：${rules[0]?.block ?? ""}`);
+	assert(/^min\(/.test(padding), `padding-bottom 必须加 min() 上限，实际：${padding}`);
+	assert(/--safe-area-inset-bottom/.test(padding), `上限的下界仍应是安全区，实际：${padding}`);
+	assert(/--size-4-8/.test(padding), `健康机型要保持 Obsidian 原式里的 32px 底线，实际：${padding}`);
+	assert(/,\s*\d+px\)$/.test(padding), `上限必须是固定的 px 值（安全区不会超过几十 px），实际：${padding}`);
 });
 
 /**
