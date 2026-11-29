@@ -619,6 +619,10 @@ appears for Markdown question banks; multi-selections and other files are left a
 
 ## What's new
 
+### 1.2.2
+
+- **The action bar steps aside for the phone keyboard.** Opening the search box (or the question count on the practice-settings page) no longer hides the list behind the bottom bar. The bar is only pinned while nothing is being typed, so the little space the soft keyboard leaves stays with the content.
+
 ### 1.2.1
 
 - **Split panes keep their place.** Editing a note no longer re-renders every open note. The metadata `resolved` event is now only used for the one-time startup repair, and reading-view refreshes preserve their scroll position, so the other split no longer jumps back to the top.
@@ -698,7 +702,7 @@ Each version is announced once. Older releases are on [GitHub Releases](https://
 npm install
 npm run dev        # watch src/main.ts, rebuild main.js on change
 npm run build      # tsc type check + production bundle
-npm test           # bundle and run the test suite (501 cases)
+npm test           # bundle and run the test suite (502 cases)
 npm run typecheck  # type check only
 npm run lint       # eslint (eslint-plugin-obsidianmd)
 npm run assets     # regenerate the screenshots and GIFs used by the READMEs

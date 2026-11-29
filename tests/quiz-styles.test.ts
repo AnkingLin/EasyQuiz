@@ -87,6 +87,23 @@ function nestedRuleBlock(scope: string, selector: string): string {
 	return scope.slice(open + 1, close);
 }
 
+/**
+ * 取出一段样式里顶层规则的「选择器 + 声明块」。
+ *
+ * 只看 `@media` 之前的部分：顶层规则是平铺的一层，正则足够切开；媒体查询里还嵌着
+ * 一层规则块，硬切会把内层规则并进外层。注释先剥掉，免得注释里的示例代码被当成
+ * 选择器。
+ */
+function topLevelRules(css: string): { selector: string; block: string }[] {
+	const media = css.indexOf("@media");
+	const topLevel = (media < 0 ? css : css.slice(0, media)).replace(/\/\*[\s\S]*?\*\//g, "");
+	const rules: { selector: string; block: string }[] = [];
+	for (const match of topLevel.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+		rules.push({ selector: (match[1] ?? "").trim(), block: match[2] ?? "" });
+	}
+	return rules;
+}
+
 test("样式：没有任何规则用实心的 success 色铺底（会与文字同色）", () => {
 	const offenders = solidSuccessBackgrounds(styles);
 	assert(
@@ -261,6 +278,41 @@ test("样式：滚动容器上下都不留 padding（否则吸底/吸顶条悬�
 			`${selector} 的 padding 应同时给出上下值（底部留白算进自己的盒子），实际：${paddingValue(block, selector)}`
 		);
 	}
+});
+
+/**
+ * 手机端软键盘弹起时，吸底的操作条必须让位。
+ *
+ * `__footer` 是 `position: sticky; bottom: 0`，而 sticky 的粘住范围只有父元素
+ * `__body` 那么高。软键盘一弹起，Obsidian 就把应用压矮到「视口高度 - 键盘高度」
+ * （app.css 里 `body.is-mobile .app-container` 的 max-height），手机上留给窗口的
+ * 常常只剩一两百 px：这时一条 ~94px 高的操作条比 `__body` 还高，sticky 无处可粘，
+ * 只能贴住 `__body` 的上沿，整屏就剩这条不透明的操作条，清单被盖得一点不剩。
+ *
+ * 所以有输入框（搜索、抽题数量）拿着焦点时要让它回到普通文档流。规则必须写在
+ * 顶层而不是 640px 的窄屏块里：平板横竖屏软键盘弹起时同样会被压矮，那时窗口
+ * 宽度可能还在断点之上。勾选框不算数——勾选文件不需要输入法。
+ * 这是纯排版问题，jsdom 没有布局引擎量不出来，只能对声明做断言。
+ */
+test("样式：手机端软键盘弹起时底部操作条不再吸底", () => {
+	const matched = topLevelRules(styles).filter(
+		(rule) =>
+			rule.selector.includes("body.is-mobile") &&
+			rule.selector.includes(":has(") &&
+			rule.selector.includes(":focus") &&
+			rule.selector.includes(".easy-quiz-practice__footer") &&
+			/position:\s*static/.test(rule.block)
+	);
+	assert(
+		matched.length >= 1,
+		"缺少「手机端输入时底部操作条回到文档流」的规则：软键盘弹起后 " +
+			"__footer 会比 __body 还高，把剩下的那点空间整片盖住"
+	);
+	const selector = matched.map((rule) => rule.selector).join(" ");
+	assert(
+		/not\(\[type="checkbox"\]\)/.test(selector),
+		`操作条让位只该由输入法触发：勾选文件时它不该挪位，实际选择器：${selector}`
+	);
 });
 
 /**

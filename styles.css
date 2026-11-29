@@ -1041,6 +1041,24 @@
 	margin-left: auto;
 }
 
+/*
+ * 手机端软键盘弹起时，底部操作条不再吸底。
+ *
+ * `position: sticky` 的"粘住范围"只有父元素（`__body`）那么高：软键盘一弹起，
+ * Obsidian 就用 `--keyboard-height` 把整个应用压矮（app.css 里
+ * `body.is-mobile .app-container` 的 max-height 正是 `100vh` 减去键盘高度）。
+ * 横屏、小屏，或者安卓上视口本身也被键盘压缩（两处叠加）时，留给窗口的常常
+ * 只剩一两百 px：这时 `__footer` 比 `__body` 还高，sticky 无处可粘，只能贴着
+ * `__body` 的上沿停住——整屏就剩这条不透明的操作条，清单被盖得一点不剩。
+ *
+ * 有输入框拿着焦点，就是软键盘（或外接键盘）正在输入的时候：此时让操作条回到普通
+ * 文档流。清单短暂时它仍落在底部（不再垫在行上），清单很长时它随清单滚走，
+ * 剩下的那点高度全部留给内容。桌面端没有压矮视口的软键盘，保持原来的吸底。
+ */
+body.is-mobile .easy-quiz-practice:has(input:not([type="checkbox"]):focus) .easy-quiz-practice__footer {
+	position: static;
+}
+
 /* ---------------------------------------------------------- 刷题设置 */
 
 .easy-quiz-practice__picked {

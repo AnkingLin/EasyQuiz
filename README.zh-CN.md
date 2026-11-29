@@ -534,6 +534,10 @@ history:
 
 ## 更新内容
 
+### 1.2.2
+
+- **手机端弹出输入法时，底部操作条让位**：在题库列表点进搜索框（或刷题设置页的抽题数量）不再让清单被底部操作条挡住。只有没在输入时操作条才吸底，输入法剩下的那点高度全部留给内容。
+
 ### 1.2.1
 
 - **分屏不再被拉回开头**：编辑笔记不会再重画所有打开的笔记。元数据 `resolved` 事件现在只用于启动时的一次性补画，阅读视图刷新也会保持滚动位置，分屏另一侧不会再跳回顶部。
@@ -613,7 +617,7 @@ history:
 npm install
 npm run dev        # watch src/main.ts, rebuild main.js on change
 npm run build      # tsc type check + production bundle
-npm test           # bundle and run the test suite (501 cases)
+npm test           # bundle and run the test suite (502 cases)
 npm run typecheck  # type check only
 npm run lint       # eslint (eslint-plugin-obsidianmd)
 npm run assets     # 重新生成两份 README 用到的截图与 GIF
