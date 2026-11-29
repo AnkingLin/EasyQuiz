@@ -619,6 +619,11 @@ appears for Markdown question banks; multi-selections and other files are left a
 
 ## What's new
 
+### 1.2.4
+
+- **The action bar sits on the window's bottom edge.** The view no longer reserves Obsidian's default bottom padding for its content, so nothing is left under the bar.
+- **No wasted safe-area space while typing.** The bar's own bottom padding is its regular spacing plus the safe area, capped at 34px — and that safe-area part is cancelled out while the keyboard occupies the same space, so typing no longer leaves a strip under the buttons.
+
 ### 1.2.3
 
 - **No more crushed content on Xiaomi phones.** MIUI's WebView reports the keyboard height as `env(safe-area-inset-bottom)`, so the bottom padding Obsidian reserves for a view's content ended up as tall as the whole keyboard: the list was squeezed into a thin strip at the top and the rest of the screen stayed blank. This view now caps that padding at 48px, which leaves healthy phones (a 20–34px navigation or home-indicator inset) untouched.

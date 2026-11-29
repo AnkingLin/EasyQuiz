@@ -10,7 +10,7 @@
  */
 
 import styles from "../styles.css";
-import { assert, test } from "./harness";
+import { assert, must, test } from "./harness";
 
 /** 取出某个选择器的声明块（本文档里的规则都是平铺的一层，没有嵌套）。 */
 function ruleBlock(css: string, selector: string): string {
@@ -281,35 +281,57 @@ test("样式：滚动容器上下都不留 padding（否则吸底/吸顶条悬�
 });
 
 /**
- * `.view-content` 的底部留白必须封顶。
+ * 底边留白要由插件自己的操作条承担，并且对"键盘高度冒充安全区"免疫。
  *
- * Obsidian 用 `max(var(--safe-area-inset-bottom), 32px)` 给视图内容区留底部空间，
- * 而 `--safe-area-inset-bottom` 直接取 `env(safe-area-inset-bottom)`。小米（MIUI）的
- * WebView 在输入法弹起时把键盘高度塞进这个"安全区"：实测小米手机上它等于 315.69px，
- * 与该机 `--keyboard-height` 完全相同，而此时 `visualViewport.height` 仍等于
- * `innerHeight`（视口并没有缩小）。于是 `.app-container` 正确减了一次键盘高度之后，
- * `.view-content` 又凭空让出 316px 底内边距——内容只剩一条缝，剩下大半屏是背景色，
- * 看起来就像"整页被 banner 盖住了"。
+ * Obsidian 默认给 `.view-content` 留 `max(var(--safe-area-inset-bottom), 32px)` 的底
+ * 内边距，这条留白在本视图里只会变成操作条底下的一条空带。小米上更糟：MIUI 的
+ * WebView 把输入法高度写进 `env(safe-area-inset-bottom)`（实测 315.69px，与该机
+ * `--keyboard-height` 完全相同，而 `visualViewport.height` 并没有缩小），内容区被
+ * 凭空压成顶上一条缝、剩下大半屏是背景色，看起来就像"整页被 banner 盖住了"。
  *
- * 这里断言本视图给这条内边距加了上限：健康机型算出来仍是 `max(安全区, 32px)` 的原式，
- * 被污染的值会被压回一个有界的 px 值。jsdom 没有布局引擎，只能对声明做断言。
+ * 因此：`.view-content` 的底内边距清零，安全区由 `__footer` / `__nav` 自带，并统一
+ * 走 `--eqq-bottom-gap`：安全区封顶 34px，且键盘占着底边时整个减掉（那时安全区正好
+ * 压在键盘底下，留着只是按钮底下一块空白）。jsdom 没有布局引擎，只能对声明做断言。
  */
-test("样式：本视图 .view-content 的底内边距有上限（小米会把键盘高度塞进安全区）", () => {
-	const rules = topLevelRules(styles).filter(
-		(rule) =>
-			rule.selector.includes('[data-type="easy-quiz-practice"]') &&
-			rule.selector.includes(".view-content")
+test("样式：底边留白交给操作条，且安全区封顶、键盘弹起时收回", () => {
+	const rules = topLevelRules(styles);
+
+	const viewRule = must(
+		rules.find(
+			(rule) =>
+				rule.selector.includes('[data-type="easy-quiz-practice"]') &&
+				rule.selector.includes(".view-content")
+		),
+		"缺少本视图 .view-content 的规则：默认的 32px 底留白会变成操作条底下的空带"
+	);
+	const viewPadding = /padding-bottom:\s*([^;]+);/.exec(viewRule.block)?.[1]?.trim() ?? "";
+	assert(
+		/^0(px)?$/.test(viewPadding),
+		`本视图的 .view-content 底内边距应为 0（底边由操作条负责），实际：${viewPadding}`
+	);
+
+	const gapRule = must(
+		rules.find((rule) => /--eqq-bottom-gap:\s*/.test(rule.block)),
+		"缺少 --eqq-bottom-gap：底边留白必须在操作条里统一钳制"
+	);
+	const gap = /--eqq-bottom-gap:\s*([^;]+);/.exec(gapRule.block)?.[1]?.trim() ?? "";
+	assert(/^max\(/.test(gap), `--eqq-bottom-gap 应保留常规留白作为下限，实际：${gap}`);
+	assert(
+		/min\(var\(--safe-area-inset-bottom[^)]*\),\s*\d+px\)/.test(gap),
+		`--eqq-bottom-gap 里安全区必须封顶（MIUI 会把键盘高度写进安全区），实际：${gap}`
 	);
 	assert(
-		rules.length >= 1,
-		"缺少本视图 .view-content 的底部留白规则：小米上这条留白等于键盘高度，会凭空吃掉大半屏"
+		/gap[^;]*--keyboard-height|--keyboard-height/.test(gap),
+		`--eqq-bottom-gap 必须减掉 --keyboard-height：键盘占着底边时安全区用不上，实际：${gap}`
 	);
-	const padding = /padding-bottom:\s*([^;]+);/.exec(rules[0]?.block ?? "")?.[1]?.trim() ?? "";
-	assert(padding !== "", `该规则应显式声明 padding-bottom，实际规则块：${rules[0]?.block ?? ""}`);
-	assert(/^min\(/.test(padding), `padding-bottom 必须加 min() 上限，实际：${padding}`);
-	assert(/--safe-area-inset-bottom/.test(padding), `上限的下界仍应是安全区，实际：${padding}`);
-	assert(/--size-4-8/.test(padding), `健康机型要保持 Obsidian 原式里的 32px 底线，实际：${padding}`);
-	assert(/,\s*\d+px\)$/.test(padding), `上限必须是固定的 px 值（安全区不会超过几十 px），实际：${padding}`);
+
+	for (const selector of [".easy-quiz-practice__footer", ".easy-quiz-practice__nav"]) {
+		const block = anyRuleBlock(styles, selector);
+		assert(
+			/padding:[^;]*var\(--eqq-bottom-gap\)/.test(block),
+			`${selector} 的 padding 应使用 --eqq-bottom-gap，实际：${block.trim()}`
+		);
+	}
 });
 
 /**

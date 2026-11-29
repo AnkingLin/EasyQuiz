@@ -37,6 +37,23 @@
 
 	/* 单行文字的阅读宽度：题面、解析都在这个宽度内最舒服 */
 	--eqq-measure: 40em;
+
+	/*
+	 * 贴底操作条（`__footer` / `__nav`）的底边留白：常规留白 + 安全区。
+	 *
+	 * 两处钳制都必要：
+	 *
+	 * 1. **封顶 34px**。正常安全区不会更大（iOS home indicator 34px，安卓手势条
+	 *    20~24px），但小米 / MIUI 的 WebView 在输入法弹起时会把键盘高度写进
+	 *    `env(safe-area-inset-bottom)`（实测 315px），不封顶就是一条整屏的背景色。
+	 * 2. **减掉 `--keyboard-height`**。键盘占住底边时，安全区那 30 多 px 纯属浪费
+	 *    （正好压在键盘底下），减掉之后操作条只剩常规留白。键盘收起时这个值是 0，
+	 *    安全区照常生效——不必用 JS 去监听键盘事件。
+	 */
+	--eqq-bottom-gap: max(
+		var(--eqq-3),
+		min(var(--safe-area-inset-bottom, 0px), 34px) - var(--keyboard-height, 0px)
+	);
 }
 
 .easy-quiz-block {
@@ -575,24 +592,16 @@
 /* ====================================================== 刷题窗口 */
 
 /*
- * 本视图的 `.view-content` 底部留白要封顶。
+ * 本视图的底边交给自己的操作条（`__footer` / `__nav`），内容区不再留底部内边距。
  *
- * Obsidian 给视图内容区留的是
- * `padding-bottom: max(var(--safe-area-inset-bottom), 32px)`，而
- * `--safe-area-inset-bottom` 直接取 `env(safe-area-inset-bottom)`。小米（MIUI）的
- * WebView 在输入法弹起时把键盘高度塞进了这个"安全区"：实测小米手机上
- * `--safe-area-inset-bottom` = 315.69px，与该机 `--keyboard-height` 完全相同，
- * 而此时 `visualViewport.height` 仍等于 `innerHeight`（键盘是覆盖式的、视口没有
- * 缩小）。于是 `.app-container` 正确地减了一次键盘高度（821 − 316 = 506），
- * `.view-content` 又凭空让出 316px 底内边距——内容区只剩 130px，剩下 62% 的高度
- * 是一条背景色空白带，看起来就像"整页被 banner 盖住了"。
- *
- * 真实的安全区不会超过 48px（iOS 手势条 34px，安卓手势条 20~24px），因此这里给
- * 内边距加个上限：健康机型算出来与 Obsidian 原值一致（`max(安全区, 32px)`），
- * 被污染的值会被压回 48px，底部留白重新由 `__footer` / `__nav` 自己承担。
+ * Obsidian 默认给 `.view-content` 留 `max(var(--safe-area-inset-bottom), 32px)`，
+ * 这条留白在这里只会变成操作条底下的一条空带（手机上尤其显眼）。小米上更糟：
+ * MIUI 的 WebView 把输入法高度写进 `env(safe-area-inset-bottom)`，底内边距会直接
+ * 等于整个键盘高度，内容区被压成顶上一条缝。所以这里清零，安全区改由操作条自带
+ * ——取 `--eqq-bottom-gap`（已封顶并扣掉键盘高度），既贴住底边，也不会被撑爆。
  */
 .workspace-leaf-content[data-type="easy-quiz-practice"] .view-content {
-	padding-bottom: min(max(var(--safe-area-inset-bottom), var(--size-4-8, 32px)), 48px);
+	padding-bottom: 0;
 }
 
 .easy-quiz-practice {
@@ -1029,8 +1038,10 @@
  * 主要操作停在滚动容器底部：长列表滚到底就能直接出发，
  * 手机上也不必再翻回顶部找按钮。
  *
- * 上下都用 padding 而不是外边距：它贴在滚动容器内沿，底部的呼吸空间必须算进
- * 自己的盒子里，否则滚动到底时按钮会紧贴窗口下边缘。
+ * 上下的留白都用 padding 而不是外边距：它贴在滚动容器内沿，底部的呼吸空间必须算进
+ * 自己的盒子里，否则滚动到底时按钮会紧贴窗口下边缘。底边那一份还要带上安全区
+ * （`--eqq-bottom-gap`，已封顶并扣掉键盘高度），这样整条操作条贴住窗口底边，
+ * home indicator / 手势条也不会压在按钮上。
  */
 .easy-quiz-practice__footer {
 	display: flex;
@@ -1041,7 +1052,7 @@
 	bottom: 0;
 	z-index: 2;
 	margin-top: auto;
-	padding: var(--eqq-3) 0;
+	padding: var(--eqq-3) 0 var(--eqq-bottom-gap);
 	background: var(--background-primary);
 	border-top: 1px solid var(--eqq-line);
 }
@@ -1263,8 +1274,8 @@
 	position: sticky;
 	bottom: 0;
 	z-index: 2;
-	/* 同 `__footer`：底部留白算进自己的盒子，才能真正贴住底边 */
-	padding: var(--eqq-3) 0;
+	/* 同 `__footer`：底部留白算进自己的盒子（含安全区），才能真正贴住底边 */
+	padding: var(--eqq-3) 0 var(--eqq-bottom-gap);
 	background: var(--background-primary);
 }
 
